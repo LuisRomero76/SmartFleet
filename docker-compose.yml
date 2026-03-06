@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres_db:
+    image: postgres:15-alpine
+    container_name: smartfleet_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: smartfleet_analytics
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Interfaz gráfica pgAdmin
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: smartfleet_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@smartfleet.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres_db
+
+volumes:
+  postgres_data:
