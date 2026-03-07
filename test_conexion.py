@@ -7,7 +7,6 @@ import socket
 import sys
 import importlib
 
-# Forzar mensajes de error en inglés (evita error de encoding con mensajes en español)
 os.environ["PGCLIENTENCODING"] = "UTF8"
 os.environ["LC_ALL"] = "C"
 os.environ["LANG"] = "C"
@@ -18,7 +17,6 @@ print("=" * 55)
 print(f"Python: {sys.version}")
 print()
 
-# --- Test 1: Conectividad TCP pura ---
 print("[1] Probando TCP en 127.0.0.1:5433...")
 for host in ("127.0.0.1", "localhost", "0.0.0.0"):
     try:
@@ -32,7 +30,6 @@ for host in ("127.0.0.1", "localhost", "0.0.0.0"):
 
 print()
 
-# --- Test 2: pg8000 (driver puro Python) ---
 print("[2] Probando pg8000 (driver puro Python)...")
 try:
     import pg8000.native

@@ -1,13 +1,5 @@
 version: '3.8'
-
-# Carga las variables de entorno definidas en .env
-# para que todos los servicios las compartan de forma centralizada.
-
 services:
-
-  # -------------------------------------------------------
-  # Servicio 1: PostgreSQL 15 — Base de datos analítica
-  # -------------------------------------------------------
   postgres_db:
     image: postgres:15-alpine
     container_name: smartfleet_db
@@ -15,13 +7,9 @@ services:
     env_file:
       - .env
     environment:
-      # Mapeo de variables .env a las esperadas por la imagen oficial de Postgres
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
-      # trust: elimina la verificación de contraseña para conexiones desde el host.
-      # Seguro en desarrollo local — Docker solo expone el puerto a 127.0.0.1.
-      # Evita el bug de psycopg2 en Windows con scram-sha-256/md5 y locale español.
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "${DB_PORT:-5433}:5432"
@@ -32,11 +20,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # -------------------------------------------------------
-  # Servicio 2: pgAdmin 4 — Interfaz web de administración
-  # Puerto host: 5050  →  acceder en http://localhost:5050
-  # -------------------------------------------------------
   pgadmin:
     image: dpage/pgadmin4
     container_name: smartfleet_pgadmin

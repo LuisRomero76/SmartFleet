@@ -1,8 +1,3 @@
-# schemas/telemetry.py
-# Modelos Pydantic para validar el payload JSON enviado por los dispositivos IoT.
-# La estructura es anidada: EventoTelemetria contiene Coordenadas y Sensores.
-# Pydantic valida tipos, rangos y formatos antes de que el dato toque la BD.
-
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 

@@ -1,8 +1,3 @@
-# main.py
-# Punto de entrada del servidor FastAPI para SmartFleet Telemetry Pipeline.
-
-# IMPORTANTE: basicConfig ANTES de cualquier import del proyecto
-# para que los loggers de config.py, models.py, etc. ya tengan handler configurado.
 import logging
 logging.basicConfig(
     level=logging.INFO,
@@ -24,10 +19,6 @@ from pipeline.processor import procesar_evento
 from schemas.telemetry import EventoTelemetria
 
 
-# ---------------------------------------------------------------------------
-# Ciclo de vida de la aplicación
-# ---------------------------------------------------------------------------
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("🚀 Iniciando SmartFleet Telemetry Pipeline...")
@@ -36,8 +27,6 @@ async def lifespan(app: FastAPI):
         f"host={DB_HOST} port={DB_PORT} db={DB_NAME} user={DB_USER}"
     )
 
-    # Test de conexión directo con pg8000 ANTES de create_all.
-    # pg8000 es 100% Python: no tiene DLLs, no tiene bugs de encoding Windows.
     try:
         conn_test = pg8000.native.Connection(
             user=DB_USER,
@@ -53,16 +42,10 @@ async def lifespan(app: FastAPI):
         logger.error(f"❌ pg8000 no puede conectar: {type(e).__name__}: {e}")
         raise
 
-    # DDL: CREATE TABLE IF NOT EXISTS para cada modelo en Base.metadata
     Base.metadata.create_all(bind=engine)
     logger.info("✅ Esquema de PostgreSQL verificado/creado correctamente.")
     yield
     logger.info("🛑 SmartFleet Telemetry Pipeline detenido.")
-
-
-# ---------------------------------------------------------------------------
-# Instancia de la aplicación FastAPI
-# ---------------------------------------------------------------------------
 
 app = FastAPI(
     title="SmartFleet Telemetry Pipeline",
@@ -75,20 +58,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-
-# ---------------------------------------------------------------------------
-# Endpoint HTTP: Health Check
-# ---------------------------------------------------------------------------
-
 @app.get("/health", tags=["Monitoreo"])
 async def health_check():
     """Verificación rápida del estado del servicio (útil para Docker healthchecks)."""
     return {"status": "ok", "servicio": "SmartFleet Telemetry Pipeline", "version": "1.0.0"}
-
-
-# ---------------------------------------------------------------------------
-# Endpoint WebSocket: Ingesta de telemetría IoT en tiempo real
-# ---------------------------------------------------------------------------
 
 @app.websocket("/ws/telemetry")
 async def websocket_telemetry(
@@ -115,26 +88,19 @@ async def websocket_telemetry(
 
     try:
         while True:
-            # --- 1. Recibir mensaje crudo ---
             datos_crudos = await websocket.receive_text()
 
             try:
-                # --- 2. Parsear JSON ---
                 payload = json.loads(datos_crudos)
 
-                # --- 3. Validar con Pydantic ---
                 evento = EventoTelemetria(**payload)
 
-                # --- 4. Feature Engineering con Pandas ---
                 registro_procesado = procesar_evento(evento)
 
-                # --- 5. Persistir en PostgreSQL (operación síncrona) ---
-                # psycopg2 es extremadamente rápido para inserciones unitarias,
-                # por lo que el bloqueo del event loop es imperceptible (<1 ms típico).
                 nuevo_registro = Telemetria(**registro_procesado)
                 db.add(nuevo_registro)
                 db.commit()
-                db.refresh(nuevo_registro)  # Obtener el ID autoasignado por Postgres
+                db.refresh(nuevo_registro) 
 
                 alerta = nuevo_registro.alerta_mantenimiento
                 logger.info(
@@ -143,7 +109,6 @@ async def websocket_telemetry(
                     f"Alerta={'🔴 SÍ' if alerta else '🟢 NO'}"
                 )
 
-                # --- 6. Confirmación al cliente ---
                 await websocket.send_json({
                     "status": "ok",
                     "id": nuevo_registro.id,

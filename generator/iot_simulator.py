@@ -1,12 +1,3 @@
-# generator/iot_simulator.py
-# Simulador IoT independiente para la flota SmartFleet.
-#
-# Simula 5 camiones de distribución operando en la zona de Sucre, Bolivia,
-# enviando telemetría GPS y métricas de motor al WebSocket de FastAPI cada 1-3 segundos.
-#
-# Tecnologías: asyncio (concurrencia), websockets (cliente WS), Faker (datos variados).
-# Ejecutar con: python -m generator.iot_simulator  (desde el directorio raíz del proyecto)
-
 import asyncio
 import json
 import random
@@ -17,26 +8,15 @@ from faker import Faker
 import websockets
 from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 
-# ---------------------------------------------------------------------------
-# Configuración del simulador
-# ---------------------------------------------------------------------------
-
-# URL del WebSocket del servidor FastAPI
 WS_URL = "ws://localhost:8000/ws/telemetry"
 
-# Faker en español latinoamericano (para nombres y datos auxiliares si se necesitan)
 faker = Faker("es_MX")
 
-# --- Zona de operación: Sucre, Bolivia (centro histórico) ---
-# Coordenadas reales del centro de Sucre según OpenStreetMap
-LAT_BASE = -19.0196   # Latitud base (eje norte-sur)
-LON_BASE = -65.2627   # Longitud base (eje este-oeste)
+LAT_BASE = -19.0196 
+LON_BASE = -65.2627   
 
-# Desviación estándar del ruido GPS simulado.
-# 0.00045 grados ≈ 50 metros de variación, típico de GPS vehicular en zona urbana.
 RUIDO_GPS_STD = 0.00045
 
-# Identificadores de los 5 camiones de la flota
 FLOTA = [f"CAM-{str(i).zfill(3)}" for i in range(1, 6)]
 
 logging.basicConfig(
@@ -44,11 +24,6 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
 logger = logging.getLogger("smartfleet.simulador")
-
-
-# ---------------------------------------------------------------------------
-# Generador de eventos sintéticos
-# ---------------------------------------------------------------------------
 
 def generar_evento(vehiculo_id: str) -> dict:
     """
@@ -69,29 +44,22 @@ def generar_evento(vehiculo_id: str) -> dict:
     Returns:
         dict: Payload JSON estructurado según el esquema EventoTelemetria.
     """
-    # Simular ocasionalmente una condición de avería (parada + sobrecalentamiento)
     es_anomalia = random.random() < 0.10
 
     if es_anomalia:
-        # Vehículo detenido o casi detenido con motor sobrecalentado
         velocidad = round(random.uniform(0.0, 9.9), 2)
         temperatura = round(random.uniform(96.0, 115.0), 2)
     else:
-        # Operación normal en zona urbana/periurbana de Sucre
         velocidad = round(random.uniform(10.0, 80.0), 2)
 
-        # Motor más caliente a baja velocidad (ralentí, tráfico congestionado)
-        # Correlación negativa leve: temp_base = 85 - 0.1 * velocidad
         temp_base = 85.0 - (velocidad * 0.1)
-        temperatura = round(random.gauss(temp_base, 5), 2)  # ruido gaussiano σ=5
-        # Clamping para mantener valores dentro de rango fisiológicamente posible
+        temperatura = round(random.gauss(temp_base, 5), 2) 
         temperatura = max(60.0, min(temperatura, 95.0))
 
     evento = {
         "vehiculo_id": vehiculo_id,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "coordenadas": {
-            # Posición GPS con ruido gaussiano alrededor de Sucre, Bolivia
             "latitud": round(LAT_BASE + random.gauss(0, RUIDO_GPS_STD), 6),
             "longitud": round(LON_BASE + random.gauss(0, RUIDO_GPS_STD), 6),
         },
@@ -102,11 +70,6 @@ def generar_evento(vehiculo_id: str) -> dict:
         },
     }
     return evento
-
-
-# ---------------------------------------------------------------------------
-# Corrutina por vehículo con reconexión automática
-# ---------------------------------------------------------------------------
 
 async def simular_vehiculo(vehiculo_id: str) -> None:
     """
@@ -126,15 +89,13 @@ async def simular_vehiculo(vehiculo_id: str) -> None:
         try:
             async with websockets.connect(WS_URL) as ws:
                 logger.info(f"🚛  {vehiculo_id} — Conectado al pipeline WebSocket ({WS_URL})")
-                intento = 0  # Resetear backoff tras conexión exitosa
+                intento = 0 
 
                 while True:
-                    # --- Generar y enviar evento ---
                     evento = generar_evento(vehiculo_id)
                     payload = json.dumps(evento, ensure_ascii=False)
                     await ws.send(payload)
 
-                    # --- Esperar respuesta de confirmación del servidor ---
                     respuesta_raw = await ws.recv()
                     respuesta = json.loads(respuesta_raw)
 
@@ -157,27 +118,19 @@ async def simular_vehiculo(vehiculo_id: str) -> None:
                             f"❌ {vehiculo_id} | Error del servidor: {respuesta.get('detalle', respuesta)}"
                         )
 
-                    # Intervalo variable 1-3 s entre envíos (simula latencia real de IoT)
                     await asyncio.sleep(random.uniform(1.0, 3.0))
 
         except (ConnectionClosedError, ConnectionClosedOK) as exc:
-            # El servidor cerró la conexión: reconectar inmediatamente (sin backoff)
             logger.warning(f"⚠️  {vehiculo_id} — Conexión cerrada por el servidor: {exc}. Reconectando...")
 
         except OSError as exc:
-            # Error de red (servidor no disponible): backoff exponencial
             intento += 1
-            espera = min(2 ** intento, 30)  # Máximo 30 segundos de espera
+            espera = min(2 ** intento, 30) 
             logger.error(
                 f"❌ {vehiculo_id} — Error de red (intento {intento}): {exc}. "
                 f"Reintentando en {espera} s..."
             )
             await asyncio.sleep(espera)
-
-
-# ---------------------------------------------------------------------------
-# Punto de entrada del simulador
-# ---------------------------------------------------------------------------
 
 async def main() -> None:
     """
@@ -192,12 +145,9 @@ async def main() -> None:
     logger.info(f"  Destino WebSocket: {WS_URL}")
     logger.info("=" * 60)
 
-    # Crear una tarea asíncrona independiente por cada vehículo de la flota
     tareas = [asyncio.create_task(simular_vehiculo(vid)) for vid in FLOTA]
 
-    # Esperar indefinidamente (el simulador corre hasta Ctrl+C)
     await asyncio.gather(*tareas)
-
 
 if __name__ == "__main__":
     try:
